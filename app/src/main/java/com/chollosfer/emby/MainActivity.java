@@ -1,9 +1,11 @@
 package com.chollosfer.emby;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -12,10 +14,30 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 // Abre la web de Emby Chollos Fer a pantalla completa. Todo el contenido y las mejoras llegan desde la web,
-// así que la app no hay que actualizarla cuando cambia algo.
+// así que la app no hay que actualizarla cuando cambia algo. El vídeo lo reproduce el reproductor nativo.
 public class MainActivity extends Activity {
     private static final String URL = "https://emby-chollos-fer.glideos.app/";
+    private static final int PEDIDO_VIDEO = 77;
     private WebView web;
+
+    public class Puente {
+        @JavascriptInterface
+        public void reproducir(final String json) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent i = new Intent(MainActivity.this, PlayerActivity.class);
+                    i.putExtra("cfg", json);
+                    startActivityForResult(i, PEDIDO_VIDEO);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String version() {
+            return "1";
+        }
+    }
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -33,6 +55,7 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setUserAgentString(s.getUserAgentString() + " ChollosFerTV");
 
+        web.addJavascriptInterface(new Puente(), "ChollosNative");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -60,6 +83,15 @@ public class MainActivity extends Activity {
             web.restoreState(saved);
         } else {
             web.loadUrl(URL);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int pedido, int resultado, Intent datos) {
+        super.onActivityResult(pedido, resultado, datos);
+        if (pedido == PEDIDO_VIDEO) {
+            boolean terminado = datos != null && datos.getBooleanExtra("ended", false);
+            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('nativo-fin',{detail:{ended:" + terminado + "}}))", null);
         }
     }
 
