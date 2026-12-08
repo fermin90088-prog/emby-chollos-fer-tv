@@ -2,8 +2,10 @@ package com.chollosfer.emby;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -12,6 +14,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 
 // Abre la web de Emby Chollos Fer a pantalla completa. Todo el contenido y las mejoras llegan desde la web,
 // así que la app no hay que actualizarla cuando cambia algo. El vídeo lo reproduce el reproductor nativo.
@@ -19,6 +23,8 @@ public class MainActivity extends Activity {
     private static final String URL = "https://emby-chollos-fer.glideos.app/";
     private static final int PEDIDO_VIDEO = 77;
     private WebView web;
+    private FrameLayout raiz;
+    private ImageView bienvenida;
 
     public class Puente {
         @JavascriptInterface
@@ -35,8 +41,20 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "1";
+            return "2";
         }
+    }
+
+    private void quitarBienvenida() {
+        if (bienvenida == null) return;
+        final ImageView b = bienvenida;
+        bienvenida = null;
+        b.animate().alpha(0f).setDuration(500).withEndAction(new Runnable() {
+            @Override
+            public void run() {
+                raiz.removeView(b);
+            }
+        }).start();
     }
 
     @Override
@@ -46,7 +64,19 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         web.setBackgroundColor(0xFF0A0A0A);
-        setContentView(web);
+
+        // Mientras carga la web se ve el logo de Emby Chollos Fer.
+        bienvenida = new ImageView(this);
+        bienvenida.setBackgroundColor(0xFF0A0A0A);
+        bienvenida.setImageResource(R.drawable.logo);
+        bienvenida.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int margen = (int) (getResources().getDisplayMetrics().density * 70);
+        bienvenida.setPadding(margen, margen, margen, margen);
+
+        raiz = new FrameLayout(this);
+        raiz.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        raiz.addView(bienvenida, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(raiz);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -62,6 +92,11 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 // Solo se navega dentro de la propia app.
                 return !request.getUrl().getHost().endsWith("glideos.app");
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                quitarBienvenida();
             }
 
             @Override
